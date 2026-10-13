@@ -40,6 +40,22 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     });
   }
 
+  // 1.5 Speculative prefetch shield (0ms return)
+  const isSpeculativePrefetch =
+    context.request.headers.get('sec-purpose') === 'prefetch' ||
+    context.request.headers.get('purpose') === 'prefetch' ||
+    context.request.headers.get('x-moz') === 'prefetch';
+
+  if (isSpeculativePrefetch) {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Cache-Control': 'no-store, no-cache',
+        'X-Speculative-Prefetch': 'BYPASS-SSR',
+      },
+    });
+  }
+
   // 2. Process downstream response
   const response = await context.next();
 
