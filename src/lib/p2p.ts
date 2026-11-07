@@ -93,7 +93,7 @@ export class P2PManager {
   private pc: RTCPeerConnection | null = null;
   private channel: RTCDataChannel | null = null;
   private callbacks: P2PCallbacks;
-  private pollInterval: any = null;
+  private pollTimer: any = null;
   private heartbeatTimer: any = null;
 
   public isConnected: boolean = false;
@@ -175,32 +175,42 @@ export class P2PManager {
 
   private startPollingForAnswer() {
     this.stopPolling();
-    let attempts = 0;
-    const maxAttempts = 150; // ~90 seconds
+    const startTime = Date.now();
+    const maxDurationMs = 90_000; // ~90 seconds timeout
+    let currentDelay = 1000; // Adaptive backoff: 1000ms -> 1500ms -> 2500ms cap
 
-    this.pollInterval = setInterval(async () => {
+    const poll = async () => {
       if (this.isConnected || !this.pc) {
         this.stopPolling();
         return;
       }
-      attempts++;
-      if (attempts > maxAttempts) {
+
+      if (Date.now() - startTime > maxDurationMs) {
         this.stopPolling();
         return;
       }
 
       try {
         const res = await fetch(`/api/signal?code=${this.currentRoomCode}&type=answer`);
-        if (!res.ok) return;
-        const json = await res.json();
-        if (json?.data && this.pc && !this.isConnected) {
-          this.stopPolling();
-          await this.pc.setRemoteDescription(new RTCSessionDescription(json.data));
-          // Clean up Redis keys
-          fetch(`/api/signal?code=${this.currentRoomCode}`, { method: 'DELETE' }).catch(() => {});
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.data && this.pc && !this.isConnected) {
+            this.stopPolling();
+            await this.pc.setRemoteDescription(new RTCSessionDescription(json.data));
+            // Clean up Redis keys
+            fetch(`/api/signal?code=${this.currentRoomCode}`, { method: 'DELETE' }).catch(() => {});
+            return;
+          }
         }
       } catch {}
-    }, 600);
+
+      if (!this.isConnected && this.pc) {
+        currentDelay = currentDelay === 1000 ? 1500 : 2500;
+        this.pollTimer = setTimeout(poll, currentDelay);
+      }
+    };
+
+    this.pollTimer = setTimeout(poll, currentDelay);
   }
 
   // -------------------------------------------------------------
@@ -216,17 +226,19 @@ export class P2PManager {
     this.currentRoomCode = cleanCode;
     this.callbacks.onStatusChange('connecting');
 
-    let attempts = 0;
-    const maxAttempts = 50; // ~30 seconds
+    const startTime = Date.now();
+    const maxDurationMs = 35_000; // ~35 seconds timeout
+    let currentDelay = 1000; // Adaptive backoff: 1000ms -> 1500ms -> 2500ms cap
 
     this.stopPolling();
-    this.pollInterval = setInterval(async () => {
+
+    const poll = async () => {
       if (this.isConnected) {
         this.stopPolling();
         return;
       }
-      attempts++;
-      if (attempts > maxAttempts) {
+
+      if (Date.now() - startTime > maxDurationMs) {
         this.stopPolling();
         this.callbacks.onError('Room not found or host not ready. Please verify the code.');
         this.callbacks.onStatusChange('disconnected');
@@ -242,14 +254,23 @@ export class P2PManager {
           this.callbacks.onStatusChange('disconnected');
           return;
         }
-        if (!res.ok) return;
-        const json = await res.json();
-        if (json?.data && !this.isConnected) {
-          this.stopPolling();
-          await this.connectWithOffer(json.data);
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.data && !this.isConnected) {
+            this.stopPolling();
+            await this.connectWithOffer(json.data);
+            return;
+          }
         }
       } catch {}
-    }, 600);
+
+      if (!this.isConnected) {
+        currentDelay = currentDelay === 1000 ? 1500 : 2500;
+        this.pollTimer = setTimeout(poll, currentDelay);
+      }
+    };
+
+    this.pollTimer = setTimeout(poll, currentDelay);
   }
 
   private async connectWithOffer(offerData: RTCSessionDescriptionInit) {
@@ -293,8 +314,10 @@ export class P2PManager {
     pc.onconnectionstatechange = () => {
       const state = pc.connectionState;
       if (state === 'connected') {
+        this.stopPolling();
         this.callbacks.onStatusChange('connected');
       } else if (state === 'failed' || state === 'closed') {
+        this.stopPolling();
         this.handlePeerDisconnect();
       } else if (state === 'connecting') {
         this.callbacks.onStatusChange('connecting');
@@ -304,6 +327,7 @@ export class P2PManager {
     pc.oniceconnectionstatechange = () => {
       const state = pc.iceConnectionState;
       if (state === 'failed' || state === 'disconnected') {
+        this.stopPolling();
         this.handlePeerDisconnect();
       }
     };
@@ -317,6 +341,7 @@ export class P2PManager {
     channel.binaryType = 'arraybuffer';
 
     channel.onopen = () => {
+      this.stopPolling();
       this.isConnected = true;
       this.callbacks.onStatusChange('connected');
       this.startHeartbeat();
@@ -673,6 +698,7 @@ export class P2PManager {
   }
 
   private handlePeerDisconnect() {
+    this.stopPolling();
     if (!this.isConnected && this.pc === null) return;
     this.isConnected = false;
     this.stopHeartbeat();
@@ -708,9 +734,9 @@ export class P2PManager {
   }
 
   private stopPolling() {
-    if (this.pollInterval) {
-      clearInterval(this.pollInterval);
-      this.pollInterval = null;
+    if (this.pollTimer) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = null;
     }
   }
 }

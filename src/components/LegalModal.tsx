@@ -1,14 +1,16 @@
 import { useState, useEffect } from 'react';
-import { X, ShieldCheck, Lock, EyeOff, ServerOff, Cpu, Info, FileText } from 'lucide-react';
+import { X, ShieldCheck, Lock, EyeOff, ServerOff, Cpu, Info, FileText, HelpCircle, Zap } from 'lucide-react';
 
-interface LegalModalProps {
+export type LegalTab = 'about' | 'help' | 'privacy' | 'terms';
+
+export interface LegalModalProps {
   isOpen: boolean;
   onClose: () => void;
-  initialTab?: 'about' | 'privacy' | 'terms';
+  initialTab?: LegalTab;
 }
 
 export function LegalModal({ isOpen, onClose, initialTab = 'about' }: LegalModalProps) {
-  const [activeTab, setActiveTab] = useState<'about' | 'privacy' | 'terms'>(initialTab);
+  const [activeTab, setActiveTab] = useState<LegalTab>(initialTab);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -35,6 +37,7 @@ export function LegalModal({ isOpen, onClose, initialTab = 'about' }: LegalModal
             {/* Tabs */}
             <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-medium">
               <button
+                type="button"
                 onClick={() => setActiveTab('about')}
                 className={`px-2.5 py-1 rounded-lg transition ${
                   activeTab === 'about' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-400 hover:text-white'
@@ -43,6 +46,16 @@ export function LegalModal({ isOpen, onClose, initialTab = 'about' }: LegalModal
                 About
               </button>
               <button
+                type="button"
+                onClick={() => setActiveTab('help')}
+                className={`px-2.5 py-1 rounded-lg transition ${
+                  activeTab === 'help' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Help
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('privacy')}
                 className={`px-2.5 py-1 rounded-lg transition ${
                   activeTab === 'privacy' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-400 hover:text-white'
@@ -51,6 +64,7 @@ export function LegalModal({ isOpen, onClose, initialTab = 'about' }: LegalModal
                 Privacy
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab('terms')}
                 className={`px-2.5 py-1 rounded-lg transition ${
                   activeTab === 'terms' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-400 hover:text-white'
@@ -61,6 +75,7 @@ export function LegalModal({ isOpen, onClose, initialTab = 'about' }: LegalModal
             </div>
 
             <button
+              type="button"
               onClick={onClose}
               className="p-1.5 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white transition ml-1"
               aria-label="Close"
@@ -111,6 +126,68 @@ export function LegalModal({ isOpen, onClose, initialTab = 'about' }: LegalModal
                 <p className="text-slate-400 text-xs leading-relaxed">
                   FlaShare is proudly part of the TopNepali digital ecosystem. For feedback, inquiries, or security disclosures, reach out to <a href="mailto:share@topnepali.com" className="text-blue-400 hover:underline font-semibold">share@topnepali.com</a>.
                 </p>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'help' && (
+            <div className="space-y-5">
+              <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-300 space-y-1">
+                <span className="font-bold flex items-center gap-1.5 text-blue-200">
+                  <HelpCircle className="w-4 h-4 text-blue-400" /> How FlaShare Works
+                </span>
+                <p className="text-xs text-blue-300/90 leading-normal">
+                  FlaShare connects two devices directly via WebRTC. Here is how to share files or chat seamlessly in three simple steps.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-blue-600/20 text-blue-400 font-bold text-xs flex items-center justify-center shrink-0 border border-blue-500/30">
+                    1
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-white text-xs sm:text-sm">Create or Enter Room Code</h4>
+                    <p className="text-slate-400 text-xs leading-relaxed">
+                      The sender automatically receives a unique 5-character code (or can show a QR code). The receiver either enters this code on the landing screen or scans the QR code using their camera.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-blue-600/20 text-blue-400 font-bold text-xs flex items-center justify-center shrink-0 border border-blue-500/30">
+                    2
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-white text-xs sm:text-sm">Instant Peer-to-Peer Tunnel</h4>
+                    <p className="text-slate-400 text-xs leading-relaxed">
+                      Once both sides meet in the room, an encrypted WebRTC DataChannel is negotiated directly between browsers. No files ever pass through or touch intermediate servers.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-blue-600/20 text-blue-400 font-bold text-xs flex items-center justify-center shrink-0 border border-blue-500/30">
+                    3
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-white text-xs sm:text-sm">Drop Files &amp; Chat</h4>
+                    <p className="text-slate-400 text-xs leading-relaxed">
+                      Drag and drop any files or type ephemeral messages. Both parties can send and receive simultaneously with high-speed memory streaming.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                <h4 className="font-bold text-slate-200 text-xs flex items-center gap-2">
+                  <Zap className="w-3.5 h-3.5 text-amber-400" /> Important Tips
+                </h4>
+                <ul className="text-slate-400 text-xs space-y-1.5 list-disc list-inside">
+                  <li>Keep FlaShare open in your browser while files are transferring.</li>
+                  <li>Works on any device: Android, iOS, Windows, macOS, and Linux browsers.</li>
+                  <li>When you disconnect or close the tab, all session memory and messages are immediately wiped.</li>
+                </ul>
               </div>
             </div>
           )}
@@ -195,6 +272,7 @@ export function LegalModal({ isOpen, onClose, initialTab = 'about' }: LegalModal
         <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs text-slate-400 shrink-0">
           <span>FlaShare • Pure Peer to Peer</span>
           <button
+            type="button"
             onClick={onClose}
             className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition"
           >
@@ -205,3 +283,5 @@ export function LegalModal({ isOpen, onClose, initialTab = 'about' }: LegalModal
     </div>
   );
 }
+
+export { LegalModal as HelpModal };

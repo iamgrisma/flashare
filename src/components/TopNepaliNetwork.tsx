@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { BookOpen, Wrench, Keyboard, Type, Zap, Landmark, Scale } from 'lucide-react';
+import { BookOpen, Wrench, Keyboard, Type, CloudSun, Zap, Landmark, Scale, Calendar } from 'lucide-react';
 
 interface Props {
-  currentApp?: 'blog' | 'tools' | 'typing' | 'fonts' | 'share' | 'election' | 'constitution';
+  currentApp?: 'blog' | 'tools' | 'typing' | 'fonts' | 'weather' | 'share' | 'election' | 'constitution' | 'calendar';
 }
 
 const networkApps = [
@@ -10,9 +10,11 @@ const networkApps = [
   { id: 'tools', name: 'TopTools', url: 'https://topnepali.com/tools', icon: Wrench },
   { id: 'typing', name: 'Nepali Typing', url: 'https://typing.topnepali.com', icon: Keyboard },
   { id: 'fonts', name: 'FontsDir', url: 'https://fonts.topnepali.com', icon: Type },
+  { id: 'weather', name: 'Nepal Weather', url: 'https://weather.topnepali.com', icon: CloudSun },
   { id: 'share', name: 'Flashare', url: 'https://share.topnepali.com', icon: Zap },
   { id: 'election', name: 'Election Nepal', url: 'https://election.topnepali.com', icon: Landmark },
-  { id: 'constitution', name: 'Constitution', url: 'https://constitution.topnepali.com', icon: Scale }
+  { id: 'constitution', name: 'Constitution', url: 'https://constitution.topnepali.com', icon: Scale },
+  { id: 'calendar', name: 'Nepali Calendar', url: 'https://calendar.topnepali.com', icon: Calendar }
 ];
 
 export const TopNepaliNetwork: React.FC<Props> = ({ currentApp = 'share' }) => {
@@ -82,7 +84,7 @@ export const TopNepaliNetwork: React.FC<Props> = ({ currentApp = 'share' }) => {
       </button>
 
       {isOpen && (
-        <div
+        <nav
           style={{
             position: 'absolute',
             top: 'calc(100% + 8px)',

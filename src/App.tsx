@@ -28,6 +28,7 @@ import {
   Power,
   Menu,
   Info,
+  HelpCircle,
   FileText,
   Mail,
 } from 'lucide-react';
@@ -36,7 +37,8 @@ import { getFileIcon, formatTime } from './lib/fileIcon';
 import { QRScannerModal, extractRoomCode } from './components/QRScannerModal';
 import { QRCodeModal } from './components/QRCodeModal';
 import { ChatView } from './components/ChatView';
-import { LegalModal } from './components/LegalModal';
+import { LegalModal, LegalTab } from './components/LegalModal';
+import { DisconnectModal } from './components/DisconnectModal';
 import { TopNepaliNetwork } from './components/TopNepaliNetwork';
 
 function generateRandomCode(): string {
@@ -222,7 +224,7 @@ export default function App() {
 
   // Legal modal
   const [isLegalModalOpen, setIsLegalModalOpen] = useState<boolean>(false);
-  const [legalTab, setLegalTab] = useState<'about' | 'privacy' | 'terms'>('about');
+  const [legalTab, setLegalTab] = useState<LegalTab>('about');
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -606,7 +608,7 @@ export default function App() {
     setErrorNotice('Please enter a valid 5-character code or a share URL containing a room code.');
   };
 
-  const openLegal = (tab: 'about' | 'privacy' | 'terms') => {
+  const openLegal = (tab: LegalTab) => {
     setLegalTab(tab);
     setIsLegalModalOpen(true);
   };
@@ -754,6 +756,14 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => { setIsMenuOpen(false); openLegal('help'); }}
+                    className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition flex items-center gap-2 cursor-pointer"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                    <span>How to Use / Help</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => { setIsMenuOpen(false); openLegal('privacy'); }}
                     className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition flex items-center gap-2 cursor-pointer"
                   >
@@ -867,6 +877,14 @@ export default function App() {
                     >
                       <Info className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                       <span>About FlaShare</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setIsMenuOpen(false); openLegal('help'); }}
+                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition flex items-center gap-2 cursor-pointer"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                      <span>How to Use / Help</span>
                     </button>
                     <button
                       type="button"
@@ -1432,7 +1450,9 @@ export default function App() {
                                   <div className="flex justify-between text-[11px] font-mono text-slate-400">
                                     <span className="flex items-center gap-1.5">
                                       {file.status === 'completed' ? (
-                                        <span className="text-emerald-400 font-medium">Sent to peer ✓</span>
+                                        <span className="text-emerald-400 font-medium flex items-center gap-1">
+                                          <Check className="w-3 h-3" /> Sent to peer
+                                        </span>
                                       ) : (
                                         <>
                                           <RefreshCw className="w-3 h-3 animate-spin text-blue-400" />
@@ -1725,6 +1745,14 @@ export default function App() {
                   </li>
                   <li>
                     <button
+                      onClick={() => openLegal('help')}
+                      className="hover:text-white transition cursor-pointer text-left"
+                    >
+                      How to Use / Help
+                    </button>
+                  </li>
+                  <li>
+                    <button
                       onClick={() => openLegal('privacy')}
                       className="hover:text-white transition cursor-pointer text-left"
                     >
@@ -1829,47 +1857,13 @@ export default function App() {
 
 
       {/* Disconnect Modal */}
-      {isDisconnectModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-3xl bg-slate-900 border border-slate-800 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400">
-                <Power className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-white">
-                  {isJoiner ? 'Leave Room?' : 'End Session?'}
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Room: <span className="font-mono font-bold text-blue-400">{roomCode}</span>
-                </p>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-300 leading-relaxed">
-              {isJoiner
-                ? 'Are you sure you want to disconnect from host and leave this room? Active transfers will stop.'
-                : 'Are you sure you want to end this session? Memory will be wiped and a fresh code will be generated.'}
-            </p>
-
-            <div className="flex gap-2.5 pt-2">
-              <button
-                onClick={() => setIsDisconnectModalOpen(false)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleLeaveOrReset}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition shadow-md shadow-rose-600/25 active:scale-95 flex items-center justify-center gap-1.5"
-              >
-                <Power className="w-3.5 h-3.5" />
-                <span>{isJoiner ? 'Leave Room' : 'End Session'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <DisconnectModal
+        isOpen={isDisconnectModalOpen}
+        isJoiner={isJoiner}
+        roomCode={roomCode}
+        onClose={() => setIsDisconnectModalOpen(false)}
+        onConfirm={handleLeaveOrReset}
+      />
     </div>
   );
 }
