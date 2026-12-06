@@ -1,7 +1,7 @@
 // Cloudflare Pages edge middleware for Flashare / FlashTransfer
 interface Env {}
 
-const BLOCKED_BOT_REGEX = /ShapBot|Bytespider|CCBot|GPTBot|ClaudeBot|DataForSeoBot|Scrapy|MJ12bot|DotBot|PetalBot|Amazonbot|SERankingBacklinksBot|AhrefsBot|AhrefsSiteAudit|SemrushBot|Baiduspider|YandexBot|SeekportBot|BLEXBot|ZoominfoBot|CriteoBot|MegaIndex/i;
+const BLOCKED_BOT_REGEX = /ShapBot|Bytespider|CCBot|GPTBot|ClaudeBot|DataForSeoBot|Scrapy|MJ12bot|DotBot|PetalBot|Amazonbot|SERankingBacklinksBot|AhrefsBot|SemrushBot|Baiduspider|YandexBot|SeekportBot|BLEXBot|ZoominfoBot|CriteoBot|MegaIndex/i;
 
 export const onRequest: PagesFunction<Env> = async (context) => {
   const url = new URL(context.request.url);

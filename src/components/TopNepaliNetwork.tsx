@@ -14,7 +14,7 @@ const networkApps = [
   { id: 'share', name: 'Flashare', url: 'https://share.topnepali.com', icon: Zap },
   { id: 'election', name: 'Election Nepal', url: 'https://election.topnepali.com', icon: Landmark },
   { id: 'constitution', name: 'Constitution', url: 'https://constitution.topnepali.com', icon: Scale },
-  { id: 'calendar', name: 'Nepali Calendar', url: 'https://calendar.topnepali.com', icon: Calendar }
+  { id: 'calendar', name: 'Nepali Calendar', url: 'https://topnepali.com/tools/calendar', icon: Calendar }
 ];
 
 export const TopNepaliNetwork: React.FC<Props> = ({ currentApp = 'share' }) => {
