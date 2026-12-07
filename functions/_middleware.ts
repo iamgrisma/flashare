@@ -27,7 +27,7 @@ function getEffectiveHost(req: Request, url: URL): string {
 function isolatePreviewHtml(res: Response): Response {
   if (typeof HTMLRewriter !== 'undefined') {
     return new HTMLRewriter()
-      .on('meta[name="robots"], meta[name="googlebot"], link[rel="canonical"], meta[property="og:url"], meta[name="google-adsense-account"], script[src*="adsbygoogle"], ins.adsbygoogle', {
+      .on('meta[name="robots"], meta[name="googlebot"], link[rel="canonical"], meta[property="og:url"], meta[name="google-adsense-account"], script[src*="adsbygoogle"], script[data-ads-governance], ins.adsbygoogle', {
         element(el: any) { el.remove(); }
       })
       .on('head', {
@@ -84,16 +84,11 @@ export const onRequest = async (context: PagesContext<Env>): Promise<Response> =
     });
   }
 
-  // Only serve index.html SPA shell for valid routes and 5-char room links; genuine 404 otherwise (no soft-404s)
+  // Only serve root SPA HTML (fetching '/', NEVER '/index.html' which triggers Pages 308!) for known SPA paths & 5-char room codes
   const isSpaRoute = VALID_SPA_PATHS.has(pathname) || ROOM_CODE_PATH.test(pathname);
-  let res: Response;
-  if (isSpaRoute && context.env?.ASSETS) {
-    res = await context.env.ASSETS.fetch(new Request(new URL('/index.html', url.origin), context.request));
-  } else {
-    res = await context.next();
-  }
+  const isDirectAssetOrApi = pathname.startsWith('/api/') || pathname === '/robots.txt';
 
-  if (res.status === 404) {
+  if (!isSpaRoute && !isDirectAssetOrApi) {
     return new Response('Not Found', {
       status: 404,
       headers: {
@@ -102,6 +97,13 @@ export const onRequest = async (context: PagesContext<Env>): Promise<Response> =
         'X-Robots-Tag': isProd ? 'noindex, nofollow' : NOINDEX_HEADER,
       },
     });
+  }
+
+  let res: Response;
+  if (isSpaRoute && context.env?.ASSETS) {
+    res = await context.env.ASSETS.fetch(new Request(new URL('/', url.origin), { method: context.request.method === 'HEAD' ? 'HEAD' : 'GET' }));
+  } else {
+    res = await context.next();
   }
 
   const headers = new Headers(res.headers);
