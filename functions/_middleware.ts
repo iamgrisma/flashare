@@ -111,6 +111,8 @@ export const onRequest = async (context: PagesContext<Env>): Promise<Response> =
   if (!isProd) {
     headers.set('X-Robots-Tag', NOINDEX_HEADER);
     headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    headers.delete('CDN-Cache-Control');
+    headers.delete('Cloudflare-CDN-Cache-Control');
     const out = new Response(context.request.method === 'HEAD' ? null : res.body, {
       status: res.status,
       statusText: res.statusText,
