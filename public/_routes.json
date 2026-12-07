@@ -6,12 +6,7 @@
   "exclude": [
     "/assets/*",
     "/favicon.ico",
-    "/*.svg",
-    "/*.png",
-    "/*.ico",
-    "/*.css",
-    "/*.js",
-    "/*.woff2",
-    "/*.ttf"
+    "/og.svg",
+    "/sitemap.xml"
   ]
 }

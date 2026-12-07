@@ -1,74 +1,132 @@
-// Cloudflare Pages edge middleware for Flashare / FlashTransfer
-interface Env {}
+declare const HTMLRewriter: any;
 
+interface Env {
+  ASSETS?: {
+    fetch: typeof fetch;
+  };
+}
+
+interface PagesContext<E> {
+  request: Request;
+  env: E;
+  next: (input?: Request) => Promise<Response>;
+  waitUntil?: (p: Promise<unknown>) => void;
+}
+
+const PROD_HOST_REGEX = /^(?:(?:www\.)?share|flashare)\.topnepali\.com$/i;
 const BLOCKED_BOT_REGEX = /ShapBot|Bytespider|CCBot|GPTBot|ClaudeBot|DataForSeoBot|Scrapy|MJ12bot|DotBot|PetalBot|Amazonbot|SERankingBacklinksBot|AhrefsBot|SemrushBot|Baiduspider|YandexBot|SeekportBot|BLEXBot|ZoominfoBot|CriteoBot|MegaIndex/i;
+const NOINDEX_HEADER = 'noindex, nofollow, noarchive, nosnippet';
+const VALID_SPA_PATHS = new Set(['/', '/chat', '/privacy', '/terms', '/about', '/contact', '/privacy-policy', '/terms-of-service']);
+const ROOM_CODE_PATH = /^\/[2-9A-HJ-NP-Z]{5}$/i;
 
-export const onRequest: PagesFunction<Env> = async (context) => {
+function getEffectiveHost(req: Request, url: URL): string {
+  const fwd = req.headers.get('x-forwarded-host') || req.headers.get('host') || url.hostname || '';
+  return fwd.split(',')[0].trim().split(':')[0].toLowerCase();
+}
+
+function isolatePreviewHtml(res: Response): Response {
+  if (typeof HTMLRewriter !== 'undefined') {
+    return new HTMLRewriter()
+      .on('meta[name="robots"], meta[name="googlebot"], link[rel="canonical"], meta[property="og:url"], meta[name="google-adsense-account"], script[src*="adsbygoogle"], ins.adsbygoogle', {
+        element(el: any) { el.remove(); }
+      })
+      .on('head', {
+        element(el: any) {
+          el.append('<meta name="robots" content="noindex, nofollow, noarchive, nosnippet" /><meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />', { html: true });
+        }
+      })
+      .transform(res);
+  }
+  return res;
+}
+
+export const onRequest = async (context: PagesContext<Env>): Promise<Response> => {
   const url = new URL(context.request.url);
-  const hostname = url.hostname.toLowerCase();
-  const userAgent = context.request.headers.get('user-agent') || '';
+  const reqHost = getEffectiveHost(context.request, url);
+  const isProd = PROD_HOST_REGEX.test(url.hostname) && PROD_HOST_REGEX.test(reqHost);
+  const ua = context.request.headers.get('user-agent') || '';
 
-  // Identify non-production preview / staging domains
-  const isPreview =
-    hostname.endsWith('.pages.dev') ||
-    hostname.endsWith('.workers.dev') ||
-    hostname.endsWith('.vercel.app') ||
-    hostname.endsWith('.netlify.app') ||
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1';
-
-  // 0. Instant bot shield (0ms)
-  if (BLOCKED_BOT_REGEX.test(userAgent)) {
+  if (BLOCKED_BOT_REGEX.test(ua) && !url.pathname.startsWith('/sitemap')) {
     return new Response('Access Denied: Automated scraping prohibited.', {
       status: 403,
-      headers: {
-        'Content-Type': 'text/plain; charset=utf-8',
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
-      },
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
     });
   }
 
-  // 1. Dynamic robots.txt disallow for non-production domains
-  if (isPreview && url.pathname === '/robots.txt') {
+  if (!isProd && url.pathname === '/robots.txt') {
     return new Response('User-agent: *\nDisallow: /\n', {
       status: 200,
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
-        'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet',
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+        'X-Robots-Tag': NOINDEX_HEADER,
       },
     });
   }
 
-  // 1.5 Speculative prefetch shield (0ms return)
-  const isSpeculativePrefetch =
-    context.request.headers.get('sec-purpose') === 'prefetch' ||
-    context.request.headers.get('purpose') === 'prefetch' ||
-    context.request.headers.get('x-moz') === 'prefetch';
-
-  if (isSpeculativePrefetch) {
-    return new Response(null, {
-      status: 204,
+  if (!isProd && url.pathname === '/ads.txt') {
+    return new Response('Not Found', {
+      status: 404,
       headers: {
-        'Cache-Control': 'no-store, no-cache',
-        'X-Speculative-Prefetch': 'BYPASS-SSR',
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+        'X-Robots-Tag': NOINDEX_HEADER,
       },
     });
   }
 
-  // 2. Process downstream response
-  const response = await context.next();
-
-  // 3. Attach strict noindex headers on non-production hosts
-  if (isPreview) {
-    const newHeaders = new Headers(response.headers);
-    newHeaders.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: newHeaders,
+  const pathname = url.pathname !== '/' ? url.pathname.replace(/\/+$/, '') : '/';
+  const isProbe = /(\.php|\.asp|\.aspx|\.env|\.git|xmlrpc|cgi-bin|wp-login|wp-content|wp-includes)/i.test(pathname);
+  if (isProbe) {
+    return new Response('Not Found', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=3600' },
     });
   }
 
-  return response;
+  // Only serve index.html SPA shell for valid routes and 5-char room links; genuine 404 otherwise (no soft-404s)
+  const isSpaRoute = VALID_SPA_PATHS.has(pathname) || ROOM_CODE_PATH.test(pathname);
+  let res: Response;
+  if (isSpaRoute && context.env?.ASSETS) {
+    res = await context.env.ASSETS.fetch(new Request(new URL('/index.html', url.origin), context.request));
+  } else {
+    res = await context.next();
+  }
+
+  if (res.status === 404) {
+    return new Response('Not Found', {
+      status: 404,
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': isProd ? 'public, max-age=60, s-maxage=300' : 'no-store',
+        'X-Robots-Tag': isProd ? 'noindex, nofollow' : NOINDEX_HEADER,
+      },
+    });
+  }
+
+  const headers = new Headers(res.headers);
+  const isHtml = (headers.get('content-type') || '').includes('text/html');
+  if (!isProd) {
+    headers.set('X-Robots-Tag', NOINDEX_HEADER);
+    headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const out = new Response(context.request.method === 'HEAD' ? null : res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers,
+    });
+    return (isHtml && context.request.method === 'GET') ? isolatePreviewHtml(out) : out;
+  }
+
+  if (isHtml && res.status === 200) {
+    headers.set('Cache-Control', 'public, max-age=3600, s-maxage=31536000, stale-while-revalidate=604800');
+    headers.set('CDN-Cache-Control', 'public, max-age=31536000');
+    headers.set('Cloudflare-CDN-Cache-Control', 'max-age=31536000');
+    return new Response(context.request.method === 'HEAD' ? null : res.body, {
+      status: 200,
+      statusText: res.statusText,
+      headers,
+    });
+  }
+
+  return res;
 };

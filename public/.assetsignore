@@ -1,1 +1,4 @@
 _worker.js
+functions/**
+wrangler.json
+.dev.vars
